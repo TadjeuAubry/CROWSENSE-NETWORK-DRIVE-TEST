@@ -1,0 +1,150 @@
+openapi: 3.0.0
+info:
+  title: CrowdSenseNet Telemetry and GIS REST API
+  description: Backend services for uploading crowdsouced mobile network signal metrics, computing coverage predictions, and exporting logs.
+  version: 1.0.0
+servers:
+  - url: /api
+    description: Local or deployed server route prefix
+paths:
+  /sessions:
+    post:
+      summary: Register or update a crowdsensing session
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: string
+                  example: session_1
+                start_time:
+                  type: string
+                  format: date-time
+                end_time:
+                  type: string
+                  format: date-time
+                duration:
+                  type: string
+                  example: 3m 45s
+                upload_status:
+                  type: string
+                  enum: [Synced, Pending, Failed]
+                  example: Synced
+      responses:
+        '200':
+          description: Session created or successfully updated
+        '401':
+          description: Unauthorized - missing token
+    get:
+      summary: Fetch all synced sessions and metadata
+      responses:
+        '200':
+          description: A list of recorded sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      type: object
+
+  /readings:
+    post:
+      summary: Upload measurement readings
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  properties:
+                    session_id:
+                      type: string
+                      example: session_1
+                    latitude:
+                      type: number
+                    longitude:
+                      type: number
+                    rsrp:
+                      type: integer
+                    rsrq:
+                      type: integer
+                    sinr:
+                      type: integer
+                - type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: Readings inserted successfully
+        '400':
+          description: Invalid payload coordinates or parameters
+
+  /readings/{sessionId}:
+    get:
+      summary: Retrieve all logged points for a specific session code
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of telemetry channel signals
+
+  /coverage:
+    get:
+      summary: Fetch coverage grids
+      parameters:
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [json, geojson]
+      responses:
+        '200':
+          description: Spatial polygons mapping network contours
+
+  /export:
+    post:
+      summary: Export dataset files
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                  enum: [csv, geojson]
+                session_id:
+                  type: string
+      responses:
+        '200':
+          description: File download stream of spreadsheet or GeoJSON contours
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: UUID
